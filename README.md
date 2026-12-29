@@ -1,5 +1,7 @@
 # 🎥 Gatherly - Video Chat Platform Powered by AIZA
 
+> **Prototype status:** not a verified production service. The screen-sharing toolbar currently manages local display capture and emits room status; it does not wire the captured display tracks into peer connections. This draft fixes capture cleanup on stop, room changes and unmount, handles canceled/late permission requests, and suppresses duplicate capture requests. Run `node --test tests/screenCapture.test.mjs` on Node 24 for synthetic lifecycle tests; no real devices, browser or network are used. Full browser, WebRTC, authorization, document storage, AI provider, dependency and deployment validation remain pending. Do not use private meeting content or real accounts for testing.
+
 <div align="center">
 
 ![Gatherly Logo](https://img.shields.io/badge/Gatherly-Video%20Chat-0ea5e9?style=for-the-badge&logo=video&logoColor=white)
