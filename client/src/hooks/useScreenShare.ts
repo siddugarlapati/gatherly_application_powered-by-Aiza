@@ -1,54 +1,39 @@
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { SOCKET_EVENTS } from '@gather/shared';
 import { getSocket } from './useSocket';
 import { useRoomStore } from '../store/roomStore';
+import { createScreenCapture } from './screenCapture';
 
 export const useScreenShare = () => {
-  const [isSharing, setIsSharing] = useState(false);
-  const screenStreamRef = useRef<MediaStream | null>(null);
-  const { currentRoom } = useRoomStore();
+  const [screenStream, setScreenStream] = useState<MediaStream | null>(null);
+  const captureRef = useRef<ReturnType<typeof createScreenCapture> | null>(null);
+  const roomId = useRoomStore(state => state.currentRoom?.id);
 
-  const startScreenShare = async () => {
-    try {
-      const stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { cursor: 'always' },
-        audio: false
-      });
-
-      screenStreamRef.current = stream;
-      setIsSharing(true);
-
-      const socket = getSocket();
-      socket?.emit(SOCKET_EVENTS.START_SCREEN_SHARE, {
-        roomId: currentRoom?.id
-      });
-
-      stream.getVideoTracks()[0].onended = () => {
-        stopScreenShare();
-      };
-    } catch (error) {
-      console.error('Error starting screen share:', error);
-    }
-  };
-
-  const stopScreenShare = () => {
-    if (screenStreamRef.current) {
-      screenStreamRef.current.getTracks().forEach((track) => track.stop());
-      screenStreamRef.current = null;
-    }
-
-    setIsSharing(false);
-
-    const socket = getSocket();
-    socket?.emit(SOCKET_EVENTS.STOP_SCREEN_SHARE, {
-      roomId: currentRoom?.id
-    });
-  };
+  useEffect(() => {
+    setScreenStream(null);
+    if (!roomId) return;
+    let active = true;
+    const capture = createScreenCapture(
+      () => navigator.mediaDevices.getDisplayMedia({ video: true, audio: false }),
+      (next) => {
+        if (active) setScreenStream(next);
+        // The closure retains the old room when it is disposed.
+        getSocket()?.emit(next ? SOCKET_EVENTS.START_SCREEN_SHARE : SOCKET_EVENTS.STOP_SCREEN_SHARE, { roomId });
+      },
+      () => console.warn('Screen sharing was canceled or unavailable.')
+    );
+    captureRef.current = capture;
+    return () => {
+      active = false;
+      captureRef.current = null;
+      capture.dispose();
+    };
+  }, [roomId]);
 
   return {
-    isSharing,
-    startScreenShare,
-    stopScreenShare,
-    screenStream: screenStreamRef.current
+    isSharing: screenStream !== null,
+    startScreenShare: async () => { await captureRef.current?.start(); },
+    stopScreenShare: () => captureRef.current?.stop(),
+    screenStream
   };
 };
